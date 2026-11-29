@@ -41,7 +41,7 @@ import kotlin.math.sqrt
  * request fails before any audio arrives, the old single-WAV request is used instead.
  *
  * Config (optional) is read from `<filesDir>/ethereal.json`:
- *   {"url": "http://100.80.39.83:8790/v1/turn", "token": "...", "stream": true}
+ *   {"url": "http://100.122.211.72:8790/v1/turn", "token": "...", "stream": true}
  * It is edited from the "Ethereal" section of the settings screen, and can also be written
  * without opening the app (debug build) via `adb shell run-as <pkg>`.
  *
@@ -50,7 +50,7 @@ import kotlin.math.sqrt
  */
 object EtherealClient {
     const val ENABLED = true
-    private const val DEFAULT_URL = "http://100.80.39.83:8790/v1/turn"
+    private const val DEFAULT_URL = "http://100.122.211.72:8790/v1/turn"
     private const val TAG = "EtherealClient"
 
     private const val SAMPLE_RATE = 16000
