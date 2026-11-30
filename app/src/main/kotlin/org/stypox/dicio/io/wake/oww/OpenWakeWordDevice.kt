@@ -41,6 +41,7 @@ class OpenWakeWordDevice(
 
     private val audio = FloatArray(OwwModel.MEL_INPUT_COUNT)
     private var model: OwwModel? = null
+    private var hitStreak = 0
 
     private val scope = CoroutineScope(Dispatchers.IO)
 
@@ -107,7 +108,15 @@ class OpenWakeWordDevice(
             audio[i] = audio16bitPcm[i].toFloat() / 32768.0f
         }
 
-        return model!!.processFrame(audio) > 0.8f
+        // v3 "Ethereal" model false-triggers on single-frame spikes from background
+        // speech/near-silence: require REQUIRED_FRAMES consecutive frames > THRESHOLD.
+        val score = model!!.processFrame(audio)
+        if (score > THRESHOLD) hitStreak++ else hitStreak = 0
+        if (hitStreak >= REQUIRED_FRAMES) {
+            hitStreak = 0
+            return true
+        }
+        return false
     }
 
     override fun frameSize(): Int {
@@ -126,6 +135,8 @@ class OpenWakeWordDevice(
 
     companion object {
         val TAG = OpenWakeWordDevice::class.simpleName
+        const val THRESHOLD = 0.9f
+        const val REQUIRED_FRAMES = 2
         const val MEL_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.tflite"
         const val EMB_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.tflite"
         const val WAKE_URL = "https://github.com/Stypox/dicio-android/releases/download/v2.0/hey_dicio_v6.0.tflite"
