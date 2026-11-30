@@ -54,9 +54,13 @@ object EtherealClient {
     private const val TAG = "EtherealClient"
 
     private const val SAMPLE_RATE = 16000
-    private const val NO_SPEECH_TIMEOUT_MS = 5000
-    private const val END_SILENCE_MS = 1100
-    private const val MAX_UTTERANCE_MS = 15000
+    private const val NO_SPEECH_TIMEOUT_MS = 8000
+    private const val END_SILENCE_MS = 2000
+    private const val MAX_UTTERANCE_MS = 30000
+    // audio in the first START_GRACE_MS (wake-word tail, beep) is kept but never counts as speech
+    private const val START_GRACE_MS = 400
+    // speech starts only after this much consecutive loud audio (debounces single-frame blips)
+    private const val SPEECH_START_MS = 150
     private const val MIN_THRESHOLD = 350.0
     private const val STANDALONE_FRAME = 1280 // 80 ms at 16 kHz, like the wake-word frames
 
@@ -247,21 +251,28 @@ object EtherealClient {
         var elapsed = 0
         var speechStarted = false
         var silentMs = 0
+        var loudRunMs = 0
         while (elapsed < MAX_UTTERANCE_MS) {
             val n = ar.read(frame, 0, frameSize)
             if (n <= 0) break
             val chunk = frame.copyOf(n)
-            out.add(chunk)
+            out.add(chunk) // pre-speech audio is kept so the first syllable isn't clipped
+            val inGrace = elapsed < START_GRACE_MS
             elapsed += frameMs
-            val loud = rms(chunk) > threshold
+            val loud = !inGrace && rms(chunk) > threshold
             if (loud) {
-                speechStarted = true
                 silentMs = 0
+                if (!speechStarted) {
+                    // a single frame of >= SPEECH_START_MS is enough on its own
+                    loudRunMs += frameMs
+                    if (loudRunMs >= SPEECH_START_MS) speechStarted = true
+                }
             } else if (speechStarted) {
                 silentMs += frameMs
                 if (silentMs >= END_SILENCE_MS) break
-            } else if (elapsed >= NO_SPEECH_TIMEOUT_MS) {
-                return null
+            } else {
+                loudRunMs = 0
+                if (elapsed >= NO_SPEECH_TIMEOUT_MS) return null
             }
         }
         if (!speechStarted) return null
